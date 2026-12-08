@@ -52,7 +52,7 @@ public:
     void httpSetBrightness(WebServer *server);
     void httpHtml(WebServer *server);
     void httpHa(WebServer *server, uint8_t ch);
-    void mqttDiscovery(char *message, uint8_t ch);
+    void mqttDiscovery(char *message, size_t messageSize, uint8_t ch);
     String httpGetStatus(WebServer *server);
 };
 

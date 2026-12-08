@@ -343,20 +343,23 @@ void Relay::mqttConnected()
 
 void Relay::mqttDiscovery(bool isEnable)
 {
-    char topic[50];
-    char message[500];
+    char topic[128];
+    char message[768];
 
     String availability = Mqtt::getTeleTopic(F("availability"));
     char cmndTopic[80];
     strcpy(cmndTopic, Mqtt::getCmndTopic(F("power1")).c_str());
     for (size_t ch = 0; ch < channels; ch++)
     {
-        sprintf(topic, PSTR("%s/light/%s_l%d/config"), globalConfig.mqtt.discovery_prefix, UID, (ch + 1));
+        snprintf_P(topic, sizeof(topic), PSTR("%s/light/%s_l%d/config"), globalConfig.mqtt.discovery_prefix, UID, (ch + 1));
         if (isEnable)
         {
             cmndTopic[strlen(cmndTopic) - 1] = ch + 49;           // 48 + 1 + ch
             powerStatTopic[strlen(powerStatTopic) - 1] = ch + 49; // 48 + 1 + ch
-            sprintf(message, PSTR("{\"name\":\"%s_ch%d\","
+            char uniqueId[48];
+            snprintf_P(uniqueId, sizeof(uniqueId), PSTR("%s_l%d"), UID, (ch + 1));
+            snprintf_P(message, sizeof(message), PSTR("{\"name\":\"%s_ch%d\","
+                                  "\"unique_id\":\"%s\","
                                   "\"cmd_t\":\"%s\","
                                   "\"stat_t\":\"%s\","
                                   "\"pl_off\":\"off\","
@@ -365,13 +368,14 @@ void Relay::mqttDiscovery(bool isEnable)
                                   "\"pl_avail\":\"online\","
                                   "\"pl_not_avail\":\"offline\"}"),
                     UID, (ch + 1),
+                    uniqueId,
                     cmndTopic,
                     powerStatTopic,
                     availability.c_str());
 #ifdef USE_DIMMING
             if (dimming && ch >= dimming->pwmstartch)
             {
-                dimming->mqttDiscovery(message, ch);
+                dimming->mqttDiscovery(message, sizeof(message), ch);
             }
 #endif
             //Log::Info(PSTR("discovery: %s - %s"), topic, message);
@@ -770,7 +774,7 @@ void Relay::httpSetting(WebServer *server)
 
 void Relay::httpHa(WebServer *server)
 {
-    char html[512];
+    char html[768];
     snprintf_P(html, sizeof(html), PSTR("attachment; filename=%s.yaml"), UID);
 
     server->setContentLength(CONTENT_LENGTH_UNKNOWN);
@@ -786,9 +790,12 @@ void Relay::httpHa(WebServer *server)
         cmndTopic[strlen(cmndTopic) - 1] = ch + 49;           // 48 + 1 + ch
         powerStatTopic[strlen(powerStatTopic) - 1] = ch + 49; // 48 + 1 + ch
 
+        char uniqueId[48];
+        snprintf_P(uniqueId, sizeof(uniqueId), PSTR("%s_l%d"), UID, (ch + 1));
         snprintf_P(html, sizeof(html),
                    PSTR("  - platform: mqtt\r\n"
                         "    name: \"%s_ch%d\"\r\n"
+                        "    unique_id: \"%s\"\r\n"
                         "    state_topic: \"%s\"\r\n"
                         "    command_topic: \"%s\"\r\n"
                         "    payload_on: \"on\"\r\n"
@@ -796,7 +803,7 @@ void Relay::httpHa(WebServer *server)
                         "    availability_topic: \"%s\"\r\n"
                         "    payload_available: \"online\"\r\n"
                         "    payload_not_available: \"offline\"\r\n"),
-                   UID, ch + 1, powerStatTopic, cmndTopic, availability.c_str());
+                   UID, ch + 1, uniqueId, powerStatTopic, cmndTopic, availability.c_str());
         server->sendContent_P(html);
 #ifdef USE_DIMMING
         if (dimming && ch >= dimming->pwmstartch)

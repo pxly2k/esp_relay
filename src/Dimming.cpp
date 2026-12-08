@@ -585,9 +585,15 @@ void Dimming::httpHa(WebServer *server, uint8_t ch)
     }
 }
 
-void Dimming::mqttDiscovery(char *message, uint8_t ch)
+void Dimming::mqttDiscovery(char *message, size_t messageSize, uint8_t ch)
 {
-    char newout[200];
+    char newout[320];
+    size_t len = strlen(message);
+    if (len == 0 || len >= messageSize)
+    {
+        return;
+    }
+
     // 亮度
     char brightnessCmndTopic[100];
     strcpy(brightnessCmndTopic, Mqtt::getCmndTopic(F("brightness1")).c_str());
@@ -595,13 +601,12 @@ void Dimming::mqttDiscovery(char *message, uint8_t ch)
     strcpy(brightnessStatTopic, Mqtt::getStatTopic(F("brightness1")).c_str());
     brightnessCmndTopic[strlen(brightnessCmndTopic) - 1] = ch + 49; // 48 + 1 + ch
     brightnessStatTopic[strlen(brightnessStatTopic) - 1] = ch + 49; // 48 + 1 + ch
-    sprintf(newout, PSTR("\"bri_stat_t\":\"%s\","
+    snprintf_P(newout, sizeof(newout), PSTR("\"bri_stat_t\":\"%s\","
                          "\"bri_cmd_t\":\"%s\","
                          "\"bri_scl\":100}"),
             brightnessStatTopic, brightnessCmndTopic);
 
-    message[strlen(message) - 1] = ',';
-    strcat(message, newout);
+    snprintf_P(message + len - 1, messageSize - len + 1, PSTR(",%s"), newout);
 
     // 色温
     if (PWM_TEMPERATURE_PIN[ch - pwmstartch] != 99)
@@ -614,12 +619,16 @@ void Dimming::mqttDiscovery(char *message, uint8_t ch)
         color_tempCmndTopic[strlen(color_tempCmndTopic) - 1] = ch + 49; // 48 + 1 + ch
         color_tempStatTopic[strlen(color_tempStatTopic) - 1] = ch + 49; // 48 + 1 + ch
 
-        sprintf(newout, PSTR("\"clr_temp_stat_t\":\"%s\","
+        snprintf_P(newout, sizeof(newout), PSTR("\"clr_temp_stat_t\":\"%s\","
                              "\"clr_temp_cmd_t\":\"%s\"}"),
                 color_tempStatTopic, color_tempCmndTopic);
 
-        message[strlen(message) - 1] = ',';
-        strcat(message, newout);
+        len = strlen(message);
+        if (len == 0 || len >= messageSize)
+        {
+            return;
+        }
+        snprintf_P(message + len - 1, messageSize - len + 1, PSTR(",%s"), newout);
     }
 }
 
